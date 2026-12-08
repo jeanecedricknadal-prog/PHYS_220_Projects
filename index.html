@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore beam shear, bending moment, stress, deflection, and material strength limits. A computational physics project.">
+  <title>Beam Lab · Computational Mechanics</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="beam.js" defer></script>
+  <script src="plasticity.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to results</a>
+  <header class="site-header">
+    <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">▰</span> BEAM LAB</a>
+    <nav aria-label="Main navigation"><a href="#workspace">Explorer</a><a href="#plasticity">Plastic bending</a><a href="#analysis">Analysis</a><a href="#methods">Methods & sources</a></nav>
+    <span class="course-tag">PHYS 220</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">AN INTERACTIVE COMPUTATIONAL MECHANICS PROJECT</p>
+      <h1>From applied load to material limit.</h1>
+      <p>Explore how a beam carries a load, where stress builds, and when a material reaches its modeled strength.</p>
+    </section>
+
+    <div class="explorer-layout">
+      <aside class="controls-panel" aria-labelledby="controls-title">
+        <div class="panel-heading"><h2 id="controls-title">Set up your beam</h2><button type="button" id="reset" class="text-button">Reset</button></div>
+        <form id="controls" novalidate>
+          <label for="material">Material</label>
+          <div class="select-wrap"><select id="material" name="material">
+            <option value="steel">ASTM A36 steel</option>
+            <option value="aluminum">6061-T6 aluminum</option>
+            <option value="iron">Class 30 gray cast iron</option>
+          </select></div>
+          <div id="material-facts" class="material-facts"></div>
+
+          <fieldset>
+            <legend>Beam geometry</legend>
+            <label for="span">Span <span class="unit">m</span></label>
+            <input id="span" name="span" type="number" min="0.5" max="10" step="0.1" value="2" required>
+            <div class="two-inputs">
+              <div><label for="width">Width <span class="unit">mm</span></label><input id="width" name="width" type="number" min="10" max="200" step="1" value="50" required></div>
+              <div><label for="depth">Depth <span class="unit">mm</span></label><input id="depth" name="depth" type="number" min="20" max="200" step="1" value="100" required></div>
+            </div>
+            <p class="field-note">Solid rectangular section, supported at both ends.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Applied point load</legend>
+            <label for="load">Downward load <span class="unit">kN</span></label>
+            <input id="load" name="load" type="number" min="0" max="1000000" step="any" value="10" required>
+            <input id="load-range" type="range" min="0" max="100" step="0.1" value="10" aria-label="Adjust downward load in kN">
+            <label for="position">Position <span class="unit">% of span</span></label>
+            <input id="position" name="position" type="number" min="5" max="95" step="any" value="50" required>
+            <input id="position-range" type="range" min="5" max="95" step="1" value="50" aria-label="Adjust point load position as percent of span">
+          </fieldset>
+
+          <label for="samples">Integration intervals</label>
+          <div class="select-wrap"><select id="samples" name="samples"><option>20</option><option>40</option><option selected>80</option><option>160</option><option>320</option></select></div>
+          <p class="field-note">The load location is included as an extra point when needed.</p>
+          <p id="input-error" class="input-error" role="alert" hidden></p>
+        </form>
+        <button id="export" class="button primary" type="button">Download simulation CSV</button>
+        <p class="local-note">Calculations run in your browser. All results are simulated.</p>
+      </aside>
+
+      <div id="workspace" class="workspace" tabindex="-1">
+        <section class="beam-card" aria-labelledby="beam-title">
+          <div class="panel-heading"><div><p class="eyebrow">THE LOAD CASE</p><h2 id="beam-title">Simply supported beam</h2></div><span id="status" class="status">Within modeled limit</span></div>
+          <svg id="beam-diagram" viewBox="0 0 800 245" role="img" aria-label="Beam, supports, point load, and exaggerated deflected shape"></svg>
+          <div class="beam-caption"><span><i class="legend-line dashed"></i>Elastic reference shape, exaggerated</span><span id="reaction-label"></span></div>
+        </section>
+
+        <div class="metrics" aria-label="Current numerical results">
+          <article><span>Peak bending moment</span><strong id="metric-moment"></strong><small id="moment-location"></small></article>
+          <article><span>Elastic bending stress</span><strong id="metric-stress"></strong><small id="shear-value"></small></article>
+          <article><span>Elastic peak deflection</span><strong id="metric-deflection"></strong><small>Benchmark; excludes permanent bending</small></article>
+          <article id="utilization-card"><span>Strength utilization</span><strong id="metric-utilization"></strong><small>100% reaches the chosen criterion</small></article>
+        </div>
+
+        <section class="limit-panel" aria-labelledby="limit-title">
+          <div><p class="eyebrow" id="limit-title">PREDICTED STRENGTH-LIMIT LOAD</p><strong id="limit-load"></strong><p id="limit-description"></p></div>
+          <button id="apply-limit" type="button" class="button secondary">Load to this limit</button>
+        </section>
+        <p id="model-notice" class="model-notice" role="status"></p>
+
+        <div class="charts-grid">
+          <figure class="chart-card"><figcaption><h3>Shear force</h3><span>V · kN</span></figcaption><svg id="shear-chart" viewBox="0 0 520 240" role="img" aria-label="Shear force along the beam"></svg><p>The point load creates a jump in shear.</p></figure>
+          <figure class="chart-card"><figcaption><h3>Bending moment</h3><span>M · kN·m</span></figcaption><svg id="moment-chart" viewBox="0 0 520 240" role="img" aria-label="Bending moment along the beam"></svg><p>Positive moment means sagging bending.</p></figure>
+          <figure class="chart-card"><figcaption><h3>Elastic stress reference</h3><span>MPa</span></figcaption><svg id="stress-chart" viewBox="0 0 520 240" role="img" aria-label="Elastic bending and shear stress maxima along the beam"></svg><p><i class="legend-line blue"></i>Bending <i class="legend-line orange"></i>Shear · maxima occur at different depths.</p></figure>
+          <figure class="chart-card"><figcaption><h3>Elastic deflection check</h3><span>mm · downward positive</span></figcaption><svg id="deflection-chart" viewBox="0 0 520 240" role="img" aria-label="Elastic numerical, analytical, and finite element deflections"></svg><p><i class="legend-line purple"></i>Integrated <i class="legend-line dashed"></i>Exact <i class="legend-line green"></i>Finite element</p></figure>
+        </div>
+      </div>
+    </div>
+
+    <section id="plasticity" class="plastic-section" aria-labelledby="plastic-title">
+      <div class="section-heading"><p class="eyebrow">BEYOND FIRST YIELD</p><h2 id="plastic-title">Plastic bending & permanent deformation</h2><p>Load the steel beam beyond first yield, then unload it to see springback and the bend that remains.</p></div>
+      <div class="plastic-toolbar">
+        <div class="plastic-actions"><button id="plastic-demo" class="button secondary" type="button">Load past first yield</button><button id="unload" class="button secondary" type="button">Unload</button><button id="show-hinge" class="button secondary" type="button">Show hinge limit</button><button id="new-test" class="text-button" type="button">Start new test</button></div>
+        <div class="layer-control"><label for="layer-count">Section layers</label><div class="select-wrap"><select id="layer-count"><option>20</option><option selected>40</option><option>80</option><option>160</option></select></div></div>
+      </div>
+      <p class="field-note">Use the same load controls above. Changing material, geometry, load position, or numerical resolution starts a new test. Loads stay downward; unloading and reloading follow the previous maximum.</p>
+      <p id="plastic-notice" class="plastic-notice" role="status"></p>
+      <div id="plastic-results">
+        <div class="metrics plastic-metrics">
+          <article><span>Highest load in this test</span><strong id="plastic-peak-load"></strong><small id="plastic-phase"></small></article>
+          <article><span>Current deflection at load</span><strong id="plastic-current"></strong><small>Elastic–plastic bending model</small></article>
+          <article><span>Permanent deflection</span><strong id="plastic-residual"></strong><small>At the load point after full unloading</small></article>
+          <article><span>Section yielded at peak</span><strong id="plastic-fraction"></strong><small>Area fraction at the load cross-section</small></article>
+        </div>
+        <div class="plastic-shape-grid">
+          <figure class="beam-card"><figcaption><h3>Current shape and permanent bend</h3></figcaption><svg id="plastic-beam" viewBox="0 0 800 240" role="img" aria-label="Current and residual beam shapes, or a plastic hinge at the collapse limit"></svg><div class="beam-caption"><span><i class="legend-line blue"></i>Current shape <i class="legend-line purple"></i>After full unloading</span><span>Both shapes exaggerated on the same scale</span></div></figure>
+          <figure class="beam-card section-card"><figcaption><h3>Cross-section at the load</h3></figcaption><svg id="plastic-section-layers" viewBox="0 0 260 240" role="img" aria-label="Section layers colored to show historical plastic deformation"></svg><p class="field-note"><span class="layer-key elastic"></span>Elastic history <span class="layer-key yielded"></span>Yielded at peak; plastic strain remains</p></figure>
+        </div>
+        <div class="analysis-grid plastic-plots">
+          <figure class="chart-card"><figcaption><h3>Load–deflection history</h3><span>P · kN</span></figcaption><svg id="plastic-history-chart" viewBox="0 0 520 240" role="img" aria-label="Loading envelope, recorded load-deflection path, and ideal collapse-load reference"></svg><p><i class="legend-line dashed"></i>Loading envelope <i class="legend-line purple"></i>Recent history <i class="legend-line red"></i>Ideal hinge load</p><button id="export-history" class="text-button" type="button">Download loading-history CSV</button></figure>
+          <figure class="chart-card"><figcaption><h3>Actual section stress</h3><span>y · mm</span></figcaption><svg id="plastic-stress-chart" viewBox="0 0 520 240" role="img" aria-label="Current normal stress through the depth, including residual stress after unloading"></svg><p>Compression is negative; tension is positive. The model uses normal bending stress and neglects shear interaction.</p></figure>
+        </div>
+        <div class="analysis-grid">
+          <section class="analysis-card"><p class="eyebrow">MODEL CHECKS</p><h3>From first yield to the hinge limit</h3><dl id="plastic-details" class="facts-list"></dl><p class="field-note">The ideal hinge is a collapse threshold. The static model stops there; no unique post-collapse shape is calculated. Near the limit, the thin elastic core needs finer section and span resolution.</p></section>
+          <section class="analysis-card"><p class="eyebrow">SECTION QUADRATURE</p><h3>Check the layer resolution</h3><p>Curvature error against the closed-form rectangular-section solution at 90% of the plastic moment.</p><div class="table-container"><table><thead><tr><th scope="col">Layers</th><th scope="col">Curvature (1/m)</th><th scope="col">Error (%)</th></tr></thead><tbody id="plastic-convergence"></tbody></table></div><p class="field-note">Two Gauss points per layer. A moving yield boundary can produce plateaus or non-monotonic error as the layers are refined.</p></section>
+        </div>
+      </div>
+    </section>
+
+    <section id="analysis" class="analysis-section">
+      <div class="section-heading"><p class="eyebrow">MAKE THE COMPARISON</p><h2>One load case. Three materials.</h2><p>Elastic reference comparison at fixed geometry and load. These deflections exclude permanent deformation.</p></div>
+      <div class="table-container"><table><caption class="sr-only">Material comparison for the current beam and load</caption><thead><tr><th scope="col">Material</th><th scope="col">E (GPa)</th><th scope="col">Peak deflection (mm)</th><th scope="col">Limit load (kN)</th><th scope="col">Utilization</th></tr></thead><tbody id="comparison-body"></tbody></table></div>
+
+      <div class="analysis-grid">
+        <section class="analysis-card"><p class="eyebrow">NUMERICAL INTEGRATION</p><h3>Does finer sampling improve accuracy?</h3><p>Maximum absolute deflection error at the sampled points, relative to the analytical solution.</p><div class="table-container"><table><thead><tr><th scope="col">Intervals</th><th scope="col">Points</th><th scope="col">Error (mm)</th><th scope="col">Error reduction</th></tr></thead><tbody id="convergence-body"></tbody></table></div><p class="field-note">Two cumulative trapezoidal integrations with both support deflections constrained to zero.</p></section>
+        <section class="analysis-card"><p class="eyebrow">MATRIX METHOD</p><h3>An independent finite element check</h3><p><a href="https://teachbooks.tudelft.nl/computational-modelling/structural_linear/euler_bernouilli.html">Euler–Bernoulli beam elements</a> assemble a stiffness matrix and solve <strong>K u = f</strong>. Each node has a deflection and rotation.</p><dl id="fe-details" class="facts-list"></dl><p class="field-note">The point load is placed at a node. For this specific problem, cubic elements reproduce the analytical shape to rounding accuracy, so this is a benchmark rather than an FE convergence study.</p></section>
+      </div>
+    </section>
+
+    <section id="methods" class="methods-section">
+      <div class="section-heading"><p class="eyebrow">UNDERSTAND THE MODEL</p><h2>Methods, assumptions & sources</h2></div>
+      <div class="methods-grid">
+        <article><h3>From load to deflection</h3><p>Support reactions come from static equilibrium. Shear and moment are evaluated along the span, including both sides of the point load for the strength check. With downward deflection positive, curvature is <strong>w″ = −M / (EI)</strong>.</p><p>Peak bending stress is <strong>|M|h / (2I)</strong>. Peak shear stress for the rectangular section is <strong>3|V| / (2bh)</strong>, with <strong>I = bh³ / 12</strong>.</p></article>
+        <article><h3>What does “failure” mean here?</h3><p>The elastic benchmark checks first yield for steel and aluminum and a principal-stress strength estimate for gray iron. The steel extension adds ideal elastic–perfectly plastic bending, numerical layer integration, and elastic unloading from the previous peak. Its ideal hinge capacity is 1.5 times the first-yield bending moment.</p><p><a href="https://ocw.mit.edu/courses/2-002-mechanics-and-materials-ii-spring-2004/00cf4c30d2a4c4573f78f2950809e765_2002_lab_sheet.pdf">MIT: plastic bending and springback</a>. Hardening, load reversal, fracture, buckling, self-weight, contact stresses, and shear deformation are excluded. Elastic plots remain benchmarks after yield.</p></article>
+        <article><h3>Material reference data</h3><ul id="material-sources" class="source-list"></ul></article>
+        <article><h3>Reproduce the analysis</h3><p>The CSV includes inputs and columns for position, shear, moment, bending/shear stress maxima, criterion utilization, and all three deflection methods. Internal units are meters, newtons, and pascals.</p><p>References: <a href="https://www.bu.edu/moss/mechanics-of-materials-bending-normal-stress/">Boston University: beam bending stress</a>; <a href="https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Strength_of_Materials/11%3A_Beam_Deflection">LibreTexts: beam deflection</a>; <a href="https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Mechanics_of_Materials_%28Roylance%29/06%3A_Yield_and_Fracture/6.01%3A_Yield_and_Plastic_Flow">LibreTexts: yielding and failure criteria</a>.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer><strong>BEAM LAB</strong><span>PHYS 220 · Computational methods for physics & engineering</span><span>Educational simulation · reference material properties</span></footer>
+  <noscript><p class="input-error">Enable JavaScript to run this interactive beam analysis.</p></noscript>
+</body>
+</html>

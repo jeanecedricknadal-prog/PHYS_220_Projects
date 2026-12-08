@@ -1,0 +1,9 @@
+{
+  "name": "phys-220-beam-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-based beam stress, deflection, and strength-limit exploration",
+  "scripts": {
+    "test": "node --test tests/beam.test.cjs tests/plasticity.test.cjs"
+  }
+}
