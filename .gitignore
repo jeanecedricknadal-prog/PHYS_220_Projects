@@ -32,3 +32,6 @@ recordings/
 
 # Private presentation build files and previews
 .presentation-build/
+
+# Keep the standalone narration script out of the public repository
+Beam_Lab_Narration.txt
