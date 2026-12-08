@@ -29,3 +29,6 @@ Desktop.ini
 
 # Large local video recordings; share the final video separately
 recordings/
+
+# Private presentation build files and previews
+.presentation-build/
